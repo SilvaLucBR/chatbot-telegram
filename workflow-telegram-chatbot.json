@@ -1,0 +1,413 @@
+{
+  "name": "Bot do Clima",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -224
+      ],
+      "id": "39e6a250-4e94-4177-95ed-def780f9f698",
+      "name": "Telegram Trigger",
+      "webhookId": "ee621a32-4096-4c87-b6b6-9bd3124209f3",
+      "credentials": {
+        "telegramApi": {
+          "id": "no3eNNCeV0DHCB2X",
+          "name": "TELEGRAM_BOT_TOKEN"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c92d3e49-9711-47a1-93a5-b9ae3dd39402",
+              "name": "queue",
+              "value": "={{ $json.message.text.normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").replace(/\\s*,\\s*/g, \",\").toLowerCase().trim() + \",br\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        -224
+      ],
+      "id": "16bf9150-f416-4056-ae0a-df2f6f659584",
+      "name": "padronizaLocalidade",
+      "notesInFlow": true,
+      "notes": "Ajusta o texto conforme as regras da API da OpenWeather."
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ JSON.parse($('Humaniza resposta').item.json.content.parts[0].text.replace(/```json/gi, '').replace(/```/gi, '').trim()).message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1696,
+        -416
+      ],
+      "id": "80851999-c65c-4756-8027-f47dbafe0742",
+      "name": "Resposta Gemini",
+      "webhookId": "b3343e58-bd5f-42dc-b469-b8986f0bd12d",
+      "credentials": {
+        "telegramApi": {
+          "id": "no3eNNCeV0DHCB2X",
+          "name": "Bot do Clima"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "769e081f-6d1d-41e1-8c02-c3298078a1cb",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1472,
+        -320
+      ],
+      "id": "9409deae-d611-43b8-96f5-004f0ad24aeb",
+      "name": "Se \"error\" está vazio"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Você é um assistente meteorológico. \nMelhore esta mensagem tornando-a mais natural e simpática: \"{{ $json.message }}\".\nA cidade também tem a condição: \"{{ $('obtem clima').item.json.weather[0].description }}\".\n\nRegra OBRIGATÓRIA: Responda estritamente em português, apenas com um objeto JSON válido neste formato:\n{\"message\": \"Sua mensagem humanizada aqui com emojis\", \"ok\": true}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -320
+      ],
+      "id": "4b330dc1-c4c2-4c3a-96e9-0be121b57100",
+      "name": "Humaniza resposta",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "1IWOmP7SMEAS4e2L",
+          "name": "Bot do Clima"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extrai os dados do nó anterior\nconst item = $input.first().json;\nconst cidade = item.name;\nconst temp = Math.round(item.main.temp);\n\n// Monta a string determinística\nconst mensagem = `🌤️ A temperatura em ${cidade} é de ${temp}°C.`;\n\n// Retorna no formato exigido pelo desafio\nreturn {\n  message: mensagem,\n  ok: true\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -320
+      ],
+      "id": "2b4a2c4b-1808-48ab-9ac3-b6da60ed7cc8",
+      "name": "Estrutura Fallback"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ef378e81-c975-48b6-8d1e-6248f4357b83",
+              "leftValue": "={{ $json.cod }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        -224
+      ],
+      "id": "c8d5273d-bf6a-467d-b00f-b772b7b2ba91",
+      "name": "Se request foi um sucesso"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF(ex.: São Paulo,SP).",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        -128
+      ],
+      "id": "33205fe3-ca4e-44c4-aadb-33a12da0b154",
+      "name": "Mensagem de Fallback - Cidade",
+      "webhookId": "b8c83fde-9016-4d1f-9d34-9464b6d162cf",
+      "credentials": {
+        "telegramApi": {
+          "id": "no3eNNCeV0DHCB2X",
+          "name": "Bot do Clima"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $('Estrutura Fallback').item.json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1696,
+        -224
+      ],
+      "id": "8f552e37-be63-47d0-b649-167e4d764458",
+      "name": "Mensagem de FallBack - Forma Gratuita",
+      "webhookId": "b3343e58-bd5f-42dc-b469-b8986f0bd12d",
+      "credentials": {
+        "telegramApi": {
+          "id": "no3eNNCeV0DHCB2X",
+          "name": "Bot do Clima"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.queue }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "404ecc13d147c1d1848ed814a3d22e77"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        448,
+        -224
+      ],
+      "id": "89c27c1d-2ee5-46b4-be4e-e43efe75e8d9",
+      "name": "obtem clima",
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 118258497,
+          "message": {
+            "message_id": 57,
+            "from": {
+              "id": 798679376,
+              "is_bot": false,
+              "first_name": "Lucas",
+              "last_name": "Silva",
+              "language_code": "pt-br"
+            },
+            "chat": {
+              "id": 798679376,
+              "first_name": "Lucas",
+              "last_name": "Silva",
+              "type": "private"
+            },
+            "date": 1778044056,
+            "text": "Curitiba, PR"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "padronizaLocalidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "padronizaLocalidade": {
+      "main": [
+        [
+          {
+            "node": "obtem clima",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Se \"error\" está vazio": {
+      "main": [
+        [
+          {
+            "node": "Resposta Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensagem de FallBack - Forma Gratuita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Humaniza resposta": {
+      "main": [
+        [
+          {
+            "node": "Se \"error\" está vazio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estrutura Fallback": {
+      "main": [
+        [
+          {
+            "node": "Humaniza resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Se request foi um sucesso": {
+      "main": [
+        [
+          {
+            "node": "Estrutura Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensagem de Fallback - Cidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "obtem clima": {
+      "main": [
+        [
+          {
+            "node": "Se request foi um sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0a7c5b64-6f13-4299-8f2b-3a99684a32a0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "00fc9972e7f71549558bbd6569c27dd61e5acbe002fad62c5d11c95c950b2796"
+  },
+  "id": "2QohBReYKzErFUQkis2-k",
+  "tags": []
+}
